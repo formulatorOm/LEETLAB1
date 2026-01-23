@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16.2
+    platform: linux/amd64
+    restart: always
+    environment:
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0password
+      POSTGRES_DB: judge0
+    volumes:
+      - judge0-data:/var/lib/postgresql/data/
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7.2.4
+    platform: linux/amd64
+    restart: always
+    ports:
+      - "6379:6379"
+
+  server:
+    image: judge0/judge0:1.13.1
+    platform: linux/amd64
+    restart: always
+    ports:
+      - "2358:2358"
+    depends_on:
+      - db
+      - redis
+    environment:
+      DATABASE_URL: postgres://judge0:judge0password@db:5432/judge0
+      REDIS_URL: redis://redis:6379/0
+      AUTHORIZED_KEYS: ""
+
+  worker:
+    image: judge0/judge0:1.13.1
+    platform: linux/amd64
+    restart: always
+    depends_on:
+      - db
+      - redis
+    environment:
+      DATABASE_URL: postgres://judge0:judge0password@db:5432/judge0
+      REDIS_URL: redis://redis:6379/0
+      
+
+volumes:
+  judge0-data:
