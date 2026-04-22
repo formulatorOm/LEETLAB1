@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: leetlab-postgres
+    environment:
+      POSTGRES_DB: leetlab
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  judge0-db:
+    image: postgres:13
+    container_name: leetlab-judge0-db
+    environment:
+      POSTGRES_DB: judge0
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+    volumes:
+      - judge0_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  judge0-redis:
+    image: redis:6
+    container_name: leetlab-judge0-redis
+    restart: unless-stopped
+
+  judge0-server:
+    platform: linux/amd64
+    image: judge0/judge0:1.13.1
+    container_name: leetlab-judge0-server
+    ports:
+      - "2358:2358"
+    environment:
+      - POSTGRES_HOST=judge0-db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_DB=judge0
+      - REDIS_HOST=judge0-redis
+      - REDIS_PORT=6379
+      - ENABLE_RATE_LIMIT=false
+      - JUDGE0_MAX_CONCURRENT_RUNS=10
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    volumes:
+      - /tmp:/tmp
+    depends_on:
+      - judge0-db
+      - judge0-redis
+    restart: unless-stopped
+
+  judge0-worker:
+    platform: linux/amd64
+    image: judge0/judge0:1.13.1
+    container_name: leetlab-judge0-worker
+    environment:
+      - POSTGRES_HOST=judge0-db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_DB=judge0
+      - REDIS_HOST=judge0-redis
+      - REDIS_PORT=6379
+      - ENABLE_RATE_LIMIT=false
+      - JUDGE0_MAX_CONCURRENT_RUNS=10
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    volumes:
+      - /tmp:/tmp
+    entrypoint: ["/bin/bash", "-c"]
+    command: 
+      - |
+        cd /api
+        source ./scripts/load-config
+        export | sudo tee /api/environment
+        mkdir -p tmp/pids
+        echo "Starting workers..."
+        rails resque:workers
+    depends_on:
+      - judge0-db
+      - judge0-redis
+      - judge0-server
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  judge0_db_data:

@@ -1,0 +1,64 @@
+{
+  "register": {
+    "url": "http://localhost:8080/api/v1/auth/register",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "email": "user@test.com",
+      "password": "password123",
+      "name": "John Doe"
+    }
+  },
+  "login": {
+    "url": "http://localhost:8080/api/v1/auth/login",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "email": "omjee@test.com",
+      "password": "omjee123"
+    }
+  },
+  "create_problem": {
+    "url": "http://localhost:8080/api/v1/problems/create-problem",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "title": "Binary Search in Allahabad Array",
+      "description": "Given a sorted array of temperatures recorded in Allahabad, find the index of a target temperature using binary search algorithm",
+      "difficulty": "MEDIUM",
+      "tags": ["binary search", "array", "allahabad", "algorithm"],
+      "examples": [
+        {
+          "input": "[25,28,30,32,35,38,40], 32",
+          "output": "3",
+          "explanation": "Temperature 32°C found at index 3 in Allahabad temperature readings"
+        }
+      ],
+      "constraints": "Array must be sorted in ascending order, implement O(log n) binary search algorithm",
+      "testcases": [
+        {
+          "input": "[20,25,28,30,32,35,38,40,42]\n30",
+          "output": "3"
+        },
+        {
+          "input": "[15,18,20,22,25]\n19",
+          "output": "-1"
+        }
+      ],
+      "codeSnippets": {
+        "javascript": "function binarySearch(arr, target) {\n    // Your code here\n}",
+        "python": "def binarySearch(arr, target):\n    # Your code here\n    pass"
+      },
+      "referenceSolutions": {
+        "javascript": "function binarySearch(arr, target) {\n    let left = 0, right = arr.length - 1;\n    while (left <= right) {\n        const mid = Math.floor((left + right) / 2);\n        if (arr[mid] === target) return mid;\n        if (arr[mid] < target) left = mid + 1;\n        else right = mid - 1;\n    }\n    return -1;\n}",
+        "python": "def binarySearch(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1"
+      }
+    }
+  }
+}

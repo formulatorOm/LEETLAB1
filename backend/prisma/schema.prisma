@@ -4,19 +4,19 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url = env("DATABASE_URL")
 }
-enum UserRole{
+enum UserRole {
   ADMIN 
   USER
 }
-enum Difficulty{
+enum Difficulty {
   EASY 
   MEDIUM 
   HARD
 }
 
-model User{
+model User {
   id String @id @default(uuid())
   name String?
   email String @unique 
@@ -27,7 +27,9 @@ model User{
   updatedAt DateTime @updatedAt
 
   problems Problem[]
-  
+  submissions Submission[]
+  problemSolved ProblemSolved[]
+  playlists Playlist[]
 }
 model Problem {
   id String @id @default(uuid())
@@ -50,8 +52,94 @@ model Problem {
   //userId kisi dusre table ko refer kar rahi hai 
   //references batati hai ki userId ke andar kya data store hoga..iski andar store hoga Id
 
-  user User @relation(fields: [userId],references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission[]
+  solvedBy ProblemSolved[]
+  problemsInPlaylist ProblemInPlaylist[]//playlist me konsi problem hai
 
 
 
 }
+model Submission{
+  id String @id @default(uuid())
+  userId String
+  problemId String
+  sourceCode Json
+  language String
+  stdin String?
+  stdout String?
+  stderr String?
+  compileOutput String?
+  status String //Accepted ya wrong ans
+  time String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  testCases TestCaseResult[]
+
+}
+
+model TestCaseResult {
+  id String @id @default(uuid())
+  submissionId String
+  testCase Int
+  passed Boolean
+  stdout String?
+  expected String
+  stderr String?
+  compileOutput String?
+  status String
+  time String?
+  memory String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  @@index([submissionId])
+}
+model ProblemSolved{
+  id String @id @default(uuid())
+  userId String
+  problemId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id],onDelete: Cascade)
+
+//unique entry hai userId aur problemId ka combination
+  @@unique([userId,problemId])
+
+}
+ model Playlist{
+  id String @id @default(uuid())
+  name String
+  description String?
+  userId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  problems ProblemInPlaylist[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ///unique playlist name for  each user
+  @@unique([name,userId])
+
+ }
+ model ProblemInPlaylist{
+  id String @id @default(uuid())
+  playlistId String
+  problemId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+
+  playlist Playlist @relation(fields: [playlistId],references: [id] , onDelete: Cascade)
+  problem Problem @relation(fields: [problemId],references: [id] , onDelete: Cascade)
+
+  @@unique([playlistId,problemId])
+
+
+
+ }
+ 
+
