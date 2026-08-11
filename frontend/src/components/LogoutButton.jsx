@@ -6,8 +6,11 @@ const LogoutButton = ({children})=>{
     const {logout} = useAuthStore()
 
     const onLogout = async()=>{
-        await logout();
-        
+        try {
+            await logout();
+        } catch {
+            // logout() already surfaced the failure to the user
+        }
     }
 
 

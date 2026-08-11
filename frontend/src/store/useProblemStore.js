@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { axiosInstance } from "../lib/axios";
+import { axiosInstance, getApiErrorMessage } from "../lib/axios";
 import { toast } from "react-hot-toast";
 
 export const useProblemStore = create((set) => ({
@@ -8,17 +8,21 @@ export const useProblemStore = create((set) => ({
   solvedProblems: [],
   isProblemsLoading: false,
   isProblemLoading: false,
+  problemsError: null,
+  problemError: null,
 
   getAllProblems: async () => {
     try {
-      set({ isProblemsLoading: true });
+      set({ isProblemsLoading: true, problemsError: null });
 
       const res = await axiosInstance.get("/problems/get-all-problems");
 
       set({ problems: res.data.problems });
     } catch (error) {
-      console.log("Error getting all problems", error);
-      toast.error("Error in getting problems");
+      const message = getApiErrorMessage(error, "Error in getting problems");
+      console.error("Error getting all problems", error);
+      set({ problemsError: message });
+      toast.error(message);
     } finally {
       set({ isProblemsLoading: false });
     }
@@ -26,16 +30,16 @@ export const useProblemStore = create((set) => ({
 
   getProblemById: async (id) => {
     try {
-      set({ isProblemLoading: true });
+      set({ isProblemLoading: true, problemError: null });
 
       const res = await axiosInstance.get(`/problems/get-problem/${id}`);
 
       set({ problem: res.data.problem });
-    
-      toast.success(res.data.message);
     } catch (error) {
-      console.log("Error getting all problems", error);
-      toast.error("Error in getting problems");
+      const message = getApiErrorMessage(error, "Error in getting problem");
+      console.error("Error getting problem by id", error);
+      set({ problem: null, problemError: message });
+      toast.error(message);
     } finally {
       set({ isProblemLoading: false });
     }
@@ -47,8 +51,8 @@ export const useProblemStore = create((set) => ({
 
       set({ solvedProblems: res.data.problems });
     } catch (error) {
-      console.log("Error getting solved problems", error);
-      toast.error("Error getting solved problems");
+      console.error("Error getting solved problems", error);
+      toast.error(getApiErrorMessage(error, "Error getting solved problems"));
     }
   }
 

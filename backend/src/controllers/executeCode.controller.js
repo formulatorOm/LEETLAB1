@@ -1,10 +1,23 @@
 import { pollbatchResults, submitBatch, getLanguageName } from "../libs/judge0.lib.js";
 import { db } from "../libs/db.js";
+import { ApiError, asyncHandler } from "../libs/apiError.js";
 
-export const executeCode = async (req, res) => {
-    try {
+export const executeCode = asyncHandler(async (req, res) => {
         const { sourceCode, language_id, stdin, expected_outputs, problemId } = req.body;
         const userId = req.user.id;
+
+        if (!sourceCode || typeof sourceCode !== "string") {
+            throw new ApiError(400, "sourceCode is required");
+        }
+        if (!Number.isInteger(language_id)) {
+            throw new ApiError(400, "language_id must be an integer");
+        }
+        if (getLanguageName(language_id) === "unknown") {
+            throw new ApiError(400, `Unsupported language_id: ${language_id}`);
+        }
+        if (!problemId || typeof problemId !== "string") {
+            throw new ApiError(400, "problemId is required");
+        }
 
         // Validate the test cases - proper array format
         if (!Array.isArray(stdin) || 
@@ -15,9 +28,12 @@ export const executeCode = async (req, res) => {
             !Array.isArray(expected_outputs) ||
             expected_outputs.length !== stdin.length
         ) {
-            return res.status(400).json({
-                error: "Invalid or Missing test cases"
-            });
+            throw new ApiError(400, "Invalid or missing test cases");
+        }
+
+        const problem = await db.problem.findUnique({ where: { id: problemId } });
+        if (!problem) {
+            throw new ApiError(404, "Problem not found");
         }
 
         // Prepare test cases for Judge0 batch submission
@@ -30,11 +46,10 @@ export const executeCode = async (req, res) => {
 
         // Submit batch to Judge0
         const submitResponse = await submitBatch(submissions);
-        const tokens = submitResponse.map((res) => res.token);
+        const tokens = submitResponse.map((result) => result.token);
 
         // Poll Judge0 for results
         const results = await pollbatchResults(tokens);
-        console.log("Results:", results);
 
         //Now,,analyze karenge test cases ke result ko 
 
@@ -46,12 +61,6 @@ export const executeCode = async (req, res) => {
             const stdout = result.stdout?.trim();
             const expected_output = expected_outputs[i]?.trim();
             const passed = stdout === expected_output;
-            //..
-            // console.log(`TestCase #${i + 1}:`)
-            // console.log(`Input #${i + 1}: ${stdin[i]}`)
-            // console.log(`Expected Output  for the testcase #${i + 1}: ${expected_output}`)
-            // console.log(`Actual Output for the testcase #${i + 1}: ${stdout}`)
-            // console.log(`Passed: #${i + 1}: ${passed}`)
             if(!passed) {
                 allPassed = false;
             }
@@ -69,107 +78,87 @@ export const executeCode = async (req, res) => {
                 status: result.status.description,
                 memory:result.memory ? `${result.memory} KB`:undefined,
                 time:result.time ? `${result.time} s`:undefined
-
-
-
-            }
-            
-                
-            
-            
-        });
-        console.log(detailedResults);
-
-
-        // Save submission to database....store karo submission summary ko
-        const submission = await db.submission.create({
-            data: {
-                userId,
-                problemId,
-                sourceCode,
-                language: getLanguageName(language_id),
-                stdin:stdin.join("\n"),
-                //stdout hamme detailedResults me se sirf stdout nikal ke stringify karke store karna hoga
-                stdout:JSON.stringify(detailedResults.map(r => r.stdout)),
-                //stderr bhi same tarah se stringify karke store karna hoga
-                stderr:detailedResults.some((r)=>r.stderr)
-                ? JSON.stringify(detailedResults.map(r => r.stderr))
-                : null,
-                compileOutput:detailedResults.some((r)=> r.compile_output)
-                ? JSON.stringify(detailedResults.map((r)=>r.compile_output))
-                : null,
-
-                status: allPassed ? "Accepted" : "Wrong Answer",
-                //..some() jo hai The Array.prototype.some() method in JavaScript checks if at 
-                // least one element in an array passes a test condition provided by a callback function. It returns a boolean (true or false) and stops iterating as soon as it
-                // finds a matching element (short-circuiting). 
-                time: detailedResults.some((r)=> r.time)
-                ? JSON.stringify(detailedResults.map((r)=> r.time))
-                : null, 
-              
             }
         });
 
-        // If all test cases passed, mark problem as solved..mark as done 
+        // Persist the submission, its test case rows and the solved marker atomically so a
+        // failure halfway through cannot leave a submission without results.
+        const submissionWithTestCase = await db.$transaction(async (tx) => {
+            // Save submission to database....store karo submission summary ko
+            const submission = await tx.submission.create({
+                data: {
+                    userId,
+                    problemId,
+                    sourceCode,
+                    language: getLanguageName(language_id),
+                    stdin:stdin.join("\n"),
+                    //stdout hamme detailedResults me se sirf stdout nikal ke stringify karke store karna hoga
+                    stdout:JSON.stringify(detailedResults.map(r => r.stdout)),
+                    //stderr bhi same tarah se stringify karke store karna hoga
+                    stderr:detailedResults.some((r)=>r.stderr)
+                    ? JSON.stringify(detailedResults.map(r => r.stderr))
+                    : null,
+                    compileOutput:detailedResults.some((r)=> r.compile_output)
+                    ? JSON.stringify(detailedResults.map((r)=>r.compile_output))
+                    : null,
 
-        if (allPassed) {
-            // .upsert() method is used to insert a new record if it doesn't exist, or update it if it does.upsert is a function on the Map prototype.
-            //The first argument is the key that you want to use.
-            // //The second is the function you want to operate on the existing value, if found.
-            // //The third is what you want to happen if the key does not currently exist.
-            await db.problemSolved.upsert({
-                where: {
-                    userId_problemId: {
+                    status: allPassed ? "Accepted" : "Wrong Answer",
+                    //..some() jo hai The Array.prototype.some() method in JavaScript checks if at 
+                    // least one element in an array passes a test condition provided by a callback function. It returns a boolean (true or false) and stops iterating as soon as it
+                    // finds a matching element (short-circuiting). 
+                    time: detailedResults.some((r)=> r.time)
+                    ? JSON.stringify(detailedResults.map((r)=> r.time))
+                    : null, 
+                }
+            });
+
+            // If all test cases passed, mark problem as solved..mark as done 
+            if (allPassed) {
+                await tx.problemSolved.upsert({
+                    where: {
+                        userId_problemId: {
+                            userId,
+                            problemId
+                        }
+                    },
+                    update: {},
+                    create: {
                         userId,
                         problemId
                     }
-                },
-                update: {},
-                create: {
-                    userId,
-                    problemId
-                }
-            });
-        }
-        //save the individual test case results and using detailed results
-        const testCaseResults = detailedResults.map((result)=>({
-            submissionId: submission.id,
-            testCase: result.testCase,
-            passed:result.passed,
-            stdout: result.stdout,
-            expected:result.expected,
-            stderr: result.stderr,
-            compileOutput: result.compile_output,
-            status: result.status,
-            time: result.time,
-            memory: result.memory
-        }))
-        await db.testCaseResult.createMany({
-            data: testCaseResults
-        })
-        //it will do to get the submission with test cases
-        //important point is that we are using findUnique to get the submission with test cases
-        const submissionWithTestCase = await db.submission.findUnique({
-            where: {
-                id: submission.id
-            },
-            include: {
-                testCases: true
+                });
             }
-        })
-        //
 
+            //save the individual test case results and using detailed results
+            await tx.testCaseResult.createMany({
+                data: detailedResults.map((result)=>({
+                    submissionId: submission.id,
+                    testCase: result.testCase,
+                    passed:result.passed,
+                    stdout: result.stdout,
+                    expected:result.expected,
+                    stderr: result.stderr,
+                    compileOutput: result.compile_output,
+                    status: result.status,
+                    time: result.time,
+                    memory: result.memory
+                }))
+            })
+
+            //it will do to get the submission with test cases
+            return tx.submission.findUnique({
+                where: {
+                    id: submission.id
+                },
+                include: {
+                    testCases: true
+                }
+            })
+        });
 
         res.status(200).json({
+            success: true,
             message: "Code executed successfully",
             submission: submissionWithTestCase
         });
-
-    } catch (error) {
-        console.error("ERROR executing code:", error);
-        res.status(500).json({ 
-            error: "Failed to execute code", 
-            details: error.message 
-        });
-    }
-};
+});

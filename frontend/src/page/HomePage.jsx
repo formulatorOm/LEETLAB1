@@ -5,7 +5,7 @@ import { Loader } from "lucide-react";
 import ProblemTable from "../components/ProblemTable";
 
 const HomePage = () => {
-  const { getAllProblems, problems, isProblemsLoading } = useProblemStore();
+  const { getAllProblems, problems, isProblemsLoading, problemsError } = useProblemStore();
 
   useEffect(() => {
     getAllProblems();
@@ -33,7 +33,14 @@ const HomePage = () => {
       </p>
 
       {
-        problems.length > 0 ? <ProblemTable problems={problems}/> : (
+        problemsError ? (
+          <div className="mt-10 flex flex-col items-center gap-3 z-10">
+            <p className="text-center text-lg font-semibold text-error">{problemsError}</p>
+            <button className="btn btn-primary btn-sm" onClick={() => getAllProblems()}>
+              Retry
+            </button>
+          </div>
+        ) : problems.length > 0 ? <ProblemTable problems={problems}/> : (
             <p className="mt-10 text-center text-lg font-semibold text-gray-500 dark:text-gray-400 z-10 border border-primary px-4 py-2 rounded-md border-dashed">
           No problems found
         </p>

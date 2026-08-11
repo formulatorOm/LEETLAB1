@@ -17,6 +17,8 @@ import {
   Home,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import toast from "react-hot-toast";
+import { getApiErrorMessage } from "../lib/axios";
 import { useProblemStore } from "../store/useProblemStore";
 import { getLanguageId } from "../lib/lang";
 import { useExecutionStore } from "../store/useExecutionStore";
@@ -26,7 +28,7 @@ import SubmissionsList from "../components/SubmissionList";
 //Problem Page Component this is for the problem page
 const ProblemPage = () => {
   const { id } = useParams();
-  const { getProblemById, problem, isProblemLoading } = useProblemStore();
+  const { getProblemById, problem, isProblemLoading, problemError } = useProblemStore();
 //Submissions this is for the submissions
   const {
     submission: submissions,
@@ -70,25 +72,42 @@ const ProblemPage = () => {
     }
   }, [activeTab, id]);
 
-  console.log("submission", submissions);
-
   const handleLanguageChange = (e) => {
     const lang = e.target.value;
     setSelectedLanguage(lang);
     setCode(problem.codeSnippets?.[lang] || "");
   };
 
-  const handleRunCode = (e) => {
+  const handleRunCode = async (e) => {
     e.preventDefault();
     try {
       const language_id = getLanguageId(selectedLanguage);
       const stdin = problem.testcases.map((tc) => tc.input);
       const expected_outputs = problem.testcases.map((tc) => tc.output);
-      executeCode(code, language_id, stdin, expected_outputs, id);
+      await executeCode(code, language_id, stdin, expected_outputs, id);
     } catch (error) {
-      console.log("Error executing code", error);
+      console.error("Error executing code", error);
+      toast.error(getApiErrorMessage(error, "Error executing code"));
     }
   };
+
+  if (problemError) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-base-200">
+        <div className="card bg-base-100 p-8 shadow-xl flex flex-col items-center gap-4">
+          <p className="text-lg font-semibold text-error">{problemError}</p>
+          <div className="flex gap-2">
+            <button className="btn btn-primary btn-sm" onClick={() => getProblemById(id)}>
+              Retry
+            </button>
+            <Link to="/" className="btn btn-ghost btn-sm">
+              Back to problems
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (isProblemLoading || !problem) {
     return (

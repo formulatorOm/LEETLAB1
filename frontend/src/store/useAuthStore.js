@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { axiosInstance } from "../lib/axios";
+import { axiosInstance, getApiErrorMessage } from "../lib/axios";
 import toast from "react-hot-toast";
 
 export const useAuthStore = create((set) => ({
@@ -12,11 +12,14 @@ export const useAuthStore = create((set) => ({
     set({ isCheckingAuth: true });
     try {
       const res = await axiosInstance.get("/auth/check");
-      console.log("checkauth response", res.data);
 
       set({ authUser: res.data.user });
     } catch (error) {
-      console.log(" Error checking auth:", error);
+      // A 401 here just means "not logged in", anything else is a real failure.
+      if (error?.response?.status !== 401) {
+        console.error("Error checking auth:", error);
+        toast.error(getApiErrorMessage(error, "Could not verify your session"));
+      }
       set({ authUser: null });
     } finally {
       set({ isCheckingAuth: false });
@@ -32,8 +35,9 @@ export const useAuthStore = create((set) => ({
 
       toast.success(res.data.message);
     } catch (error) {
-      console.log("Error signing up", error);
-      toast.error("Error signing up");
+      console.error("Error signing up", error);
+      toast.error(getApiErrorMessage(error, "Error signing up"));
+      throw error;
     } finally {
       set({ isSigninUp: false });
     }
@@ -48,8 +52,9 @@ export const useAuthStore = create((set) => ({
 
       toast.success(res.data.message);
     } catch (error) {
-      console.log("Error logging in", error);
-      toast.error("Error logging in");
+      console.error("Error logging in", error);
+      toast.error(getApiErrorMessage(error, "Error logging in"));
+      throw error;
     } finally {
       set({ isLoggingIn: false });
     }
@@ -62,8 +67,9 @@ export const useAuthStore = create((set) => ({
 
       toast.success("Logout successful");
     } catch (error) {
-      console.log("Error logging out", error);
-      toast.error("Error logging out");
+      console.error("Error logging out", error);
+      toast.error(getApiErrorMessage(error, "Error logging out"));
+      throw error;
     }
   },
 }));

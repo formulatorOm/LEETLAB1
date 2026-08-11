@@ -1,15 +1,13 @@
 import jwt from "jsonwebtoken"
 import { db } from "../libs/db.js";
-export const authmiddleware = async(req,res,next)=>{
-    try {
+import { ApiError, asyncHandler } from "../libs/apiError.js";
+
+export const authmiddleware = asyncHandler(async(req,res,next)=>{
         const token = req.cookies?.jwt;
-        
+
         //..agar token nahi mila toh 
         if(!token){
-            return res.status(401).json({
-                message:"Unauthorized - No token provided"
-
-            }) 
+            throw new ApiError(401, "Unauthorized - No token provided");
         }
         let decoded;
         try {
@@ -17,11 +15,7 @@ export const authmiddleware = async(req,res,next)=>{
             decoded = jwt.verify(token,process.env.JWT_SECRET);
 
         } catch (error) {
-
-            return res.status(401).json({
-                message:"Unauthorized - Inavalid Token "
-
-            })
+            throw new ApiError(401, "Unauthorized - Invalid token", { cause: error });
         }
         //hamare token mei id hai .. usee hi hum db ko hit karenge 
         //...user ko find unique karo uske id se 
@@ -40,55 +34,14 @@ export const authmiddleware = async(req,res,next)=>{
             }
         });
         if(!user){
-            return res.status(404).json({
-                message:"User not found "
-            });
-
+            throw new ApiError(401, "Unauthorized - User no longer exists");
         }
         req.user = user;
         next();
-
-
-    } catch (error) {
-        console.error("Error authenticating user ",error);
-        res.status(500).json({
-            message:"Error in authenticating user"
-        });
-
-    }
-}
-export const checkAdmin = async(req,res,next)=>{
-    try {
-        const userId = req.user.id;
-        const user = await db.user.findUnique({
-            where:{
-                id:userId
-            },
-            select:{
-                role:true
-            } 
-
-        },
-        
-    
-    )
-    if(!user || user.role !== "ADMIN"){
-        return res.status(403).json({
-            message:"Forbidden - you dont have permission to access the resource "
-
-
-        })
-
-        
-
-
+})
+export const checkAdmin = asyncHandler(async(req,res,next)=>{
+    if(!req.user || req.user.role !== "ADMIN"){
+        throw new ApiError(403, "Forbidden - you don't have permission to access this resource");
     }
     next();
-
-    } catch (error) {
-        console.error("Error checking admins role ", error)
-        res.status(500).json({
-            message:"Error checking adimn role"
-        })
-    }
-}
+})
