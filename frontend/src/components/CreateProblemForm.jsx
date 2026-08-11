@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { useState } from 'react';
-import {axiosInstance} from "../lib/axios"
+import {axiosInstance, getApiErrorMessage} from "../lib/axios"
 import toast from "react-hot-toast";
 import {useNavigate} from "react-router-dom";
 
@@ -565,13 +565,13 @@ const CreateProblemForm = () => {
    try {
     setIsLoading(true)
     const res = await axiosInstance.post("/problems/create-problem" , value)
-    console.log(res.data);
     toast.success(res.data.message || "Problem Created successfully⚡");
     navigation("/");
 
    } catch (error) {
-    console.log(error);
-    toast.error("Error creating problem")
+    console.error("Error creating problem", error);
+    const details = error?.response?.data?.details;
+    toast.error(`${getApiErrorMessage(error, "Error creating problem")}${details ? `: ${details}` : ""}`)
    }
    finally{
       setIsLoading(false);
