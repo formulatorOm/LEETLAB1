@@ -1,4 +1,25 @@
 import { db } from "../libs/db.js";
+import { sendFailure, sendServerError, sendSuccess } from "../libs/api-response.js";
+
+const PLAYLIST_WITH_PROBLEMS = {
+    problems:{
+        include:{
+            problem:true
+        }
+    }
+};
+
+// Loads a playlist only when it belongs to the given user, otherwise null.
+const findOwnedPlaylist = async (playlistId, userId, include) => {
+    const playlist = await db.playlist.findUnique({
+        where: { id: playlistId },
+        ...(include ? { include } : {})
+    });
+    return playlist && playlist.userId === userId ? playlist : null;
+};
+
+const hasProblemIds = (problemIds) =>
+    Array.isArray(problemIds) && problemIds.length > 0;
 
 export const createPlaylist = async(req,res)=>{
     try {
@@ -11,17 +32,9 @@ export const createPlaylist = async(req,res)=>{
                 userId
             }
         });
-        res.status(201).json({
-            success: true,
-            message: "Playlist created successfully",
-            playlist
-        });
+        sendSuccess(res, 201, "Playlist created successfully", { playlist });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        });
+        sendServerError(res, error);
     }
 }
 export const getAllListDetails = async(req,res)=>{
@@ -30,88 +43,42 @@ export const getAllListDetails = async(req,res)=>{
             where:{
                 userId: req.user.id
             },
-            include:{
-                problems:{
-                    include:{
-                        problem:true
-                    }
-                }
-            }
+            include: PLAYLIST_WITH_PROBLEMS
         });
 
-        res.status(200).json({
-            success: true,
-            message: "Playlists fetched successfully",
-            playlists
-        })
+        sendSuccess(res, 200, "Playlists fetched successfully", { playlists });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        })
+        sendServerError(res, error);
     }
 }
 ///harr  ek playlist ka details
 export const getPlayListDetails = async(req,res)=>{
     const {playlistId} = req.params;
     try {
-        const playlist = await db.playlist.findUnique({
-            where:{
-                id:playlistId
-            },
-            include:{
-                problems:{
-                    include:{
-                        problem:true
-                    }
-                }
-            }
-        })
-        
-        if(!playlist || playlist.userId !== req.user.id){
-            return res.status(404).json({
-                success: false,
-                message: "Playlist not found"
-            })
+        const playlist = await findOwnedPlaylist(playlistId, req.user.id, PLAYLIST_WITH_PROBLEMS);
+
+        if(!playlist){
+            return sendFailure(res, 404, "Playlist not found");
         }
-        
-        res.status(200).json({
-            success: true,
-            message: "Playlist details fetched successfully",
-            playlist
-        })
+
+        sendSuccess(res, 200, "Playlist details fetched successfully", { playlist });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        })
+        sendServerError(res, error);
     }
 }
 export const addProblemToPlaylist = async(req,res)=>{
     const {playlistId} = req.params;
     const {problemIds} = req.body;
     try {
-        if(!Array.isArray(problemIds) || problemIds.length === 0){
-            return res.status(400).json({
-                success: false,
-                message: "Invalid problem IDs"
-            })
+        if(!hasProblemIds(problemIds)){
+            return sendFailure(res, 400, "Invalid problem IDs");
         }
-        
-        // Check if playlist belongs to user
-        const playlist = await db.playlist.findUnique({
-            where: { id: playlistId }
-        });
-        
-        if(!playlist || playlist.userId !== req.user.id){
-            return res.status(404).json({
-                success: false,
-                message: "Playlist not found"
-            })
+
+        const playlist = await findOwnedPlaylist(playlistId, req.user.id);
+        if(!playlist){
+            return sendFailure(res, 404, "Playlist not found");
         }
-        
+
         // Create records for each problem in the playlist
         const problemsInPlaylist = await db.problemInPlaylist.createMany({
             data: problemIds.map(problemId => ({
@@ -119,51 +86,28 @@ export const addProblemToPlaylist = async(req,res)=>{
                 problemId
             }))
         })
-        
-        res.status(201).json({
-            success: true,
-            message: "Problems added to playlist successfully",
-            problemsInPlaylist
-        })
+
+        sendSuccess(res, 201, "Problems added to playlist successfully", { problemsInPlaylist });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        });
+        sendServerError(res, error);
     }
 }
 export const deletePlaylist = async(req,res)=>{
     const {playlistId} = req.params;
     try {
-        // Check if playlist belongs to user
-        const playlist = await db.playlist.findUnique({
-            where: { id: playlistId }
-        });
-        
-        if(!playlist || playlist.userId !== req.user.id){
-            return res.status(404).json({
-                success: false,
-                message: "Playlist not found"
-            })
+        const playlist = await findOwnedPlaylist(playlistId, req.user.id);
+        if(!playlist){
+            return sendFailure(res, 404, "Playlist not found");
         }
-        
+
         const deletedPlaylist = await db.playlist.delete({
             where:{
                 id:playlistId
             }
         })
-        res.status(200).json({
-            success: true,
-            message: "Playlist deleted successfully",
-            playlist: deletedPlaylist
-        })
+        sendSuccess(res, 200, "Playlist deleted successfully", { playlist: deletedPlaylist });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        })
+        sendServerError(res, error);
     }
 }
 export const removeProblemFromPlaylist = async(req,res)=>{
@@ -171,25 +115,15 @@ export const removeProblemFromPlaylist = async(req,res)=>{
     const {problemIds}= req.body;
     try {
         //if problemIds is not an array or empty array
-        if(!Array.isArray(problemIds) || problemIds.length === 0){
-            return res.status(400).json({
-                success: false,
-                message: "Invalid problem IDs"
-            })
+        if(!hasProblemIds(problemIds)){
+            return sendFailure(res, 400, "Invalid problem IDs");
         }
-        
-        // Check if playlist belongs to user
-        const playlist = await db.playlist.findUnique({
-            where: { id: playlistId }
-        });
-        
-        if(!playlist || playlist.userId !== req.user.id){
-            return res.status(404).json({
-                success: false,
-                message: "Playlist not found"
-            })
+
+        const playlist = await findOwnedPlaylist(playlistId, req.user.id);
+        if(!playlist){
+            return sendFailure(res, 404, "Playlist not found");
         }
-        
+
         const deletedProblems = await db.problemInPlaylist.deleteMany({
             where:{
                 playlistId,
@@ -199,19 +133,11 @@ export const removeProblemFromPlaylist = async(req,res)=>{
                 }
             }
         })
-        
-        res.status(200).json({
-            success: true,
-            message: "Problems removed from playlist successfully",
+
+        sendSuccess(res, 200, "Problems removed from playlist successfully", {
             deletedCount: deletedProblems.count
-        })
+        });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error.message
-        })
+        sendServerError(res, error);
     }
 }
-
-

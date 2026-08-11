@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
-import toast from "react-hot-toast";
+import { runStoreRequest } from "../lib/storeRequest";
 
 export const useAuthStore = create((set) => ({
   authUser: null,
@@ -8,62 +8,38 @@ export const useAuthStore = create((set) => ({
   isLoggingIn: false,
   isCheckingAuth: false,
 
-  checkAuth: async () => {
-    set({ isCheckingAuth: true });
-    try {
-      const res = await axiosInstance.get("/auth/check");
-      console.log("checkauth response", res.data);
+  checkAuth: () =>
+    runStoreRequest(set, {
+      loadingKey: "isCheckingAuth",
+      request: () => axiosInstance.get("/auth/check"),
+      onSuccess: (res) => set({ authUser: res.data.user }),
+      onError: () => set({ authUser: null }),
+      errorLog: " Error checking auth:",
+    }),
 
-      set({ authUser: res.data.user });
-    } catch (error) {
-      console.log(" Error checking auth:", error);
-      set({ authUser: null });
-    } finally {
-      set({ isCheckingAuth: false });
-    }
-  },
+  signup: (data) =>
+    runStoreRequest(set, {
+      loadingKey: "isSigninUp",
+      request: () => axiosInstance.post("/auth/register", data),
+      onSuccess: (res) => set({ authUser: res.data.user }),
+      successToast: true,
+      errorMessage: "Error signing up",
+    }),
 
-  signup: async (data) => {
-    set({ isSigninUp: true });
-    try {
-      const res = await axiosInstance.post("/auth/register", data);
+  login: (data) =>
+    runStoreRequest(set, {
+      loadingKey: "isLoggingIn",
+      request: () => axiosInstance.post("/auth/login", data),
+      onSuccess: (res) => set({ authUser: res.data.user }),
+      successToast: true,
+      errorMessage: "Error logging in",
+    }),
 
-      set({ authUser: res.data.user });
-
-      toast.success(res.data.message);
-    } catch (error) {
-      console.log("Error signing up", error);
-      toast.error("Error signing up");
-    } finally {
-      set({ isSigninUp: false });
-    }
-  },
-
-  login: async (data) => {
-    set({ isLoggingIn: true });
-    try {
-      const res = await axiosInstance.post("/auth/login", data);
-
-      set({ authUser: res.data.user });
-
-      toast.success(res.data.message);
-    } catch (error) {
-      console.log("Error logging in", error);
-      toast.error("Error logging in");
-    } finally {
-      set({ isLoggingIn: false });
-    }
-  },
-
-  logout: async () => {
-    try {
-      await axiosInstance.post("/auth/logout");
-      set({ authUser: null });
-
-      toast.success("Logout successful");
-    } catch (error) {
-      console.log("Error logging out", error);
-      toast.error("Error logging out");
-    }
-  },
+  logout: () =>
+    runStoreRequest(set, {
+      request: () => axiosInstance.post("/auth/logout"),
+      onSuccess: () => set({ authUser: null }),
+      successMessage: "Logout successful",
+      errorMessage: "Error logging out",
+    }),
 }));

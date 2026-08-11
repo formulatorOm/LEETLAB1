@@ -1,5 +1,12 @@
 import { pollbatchResults, submitBatch, getLanguageName } from "../libs/judge0.lib.js";
 import { db } from "../libs/db.js";
+import { sendError } from "../libs/api-response.js";
+
+// JSON column helper: null when no test case produced a value for the field.
+const serializeField = (results, field) =>
+    results.some((r) => r[field])
+        ? JSON.stringify(results.map((r) => r[field]))
+        : null;
 
 export const executeCode = async (req, res) => {
     try {
@@ -15,9 +22,7 @@ export const executeCode = async (req, res) => {
             !Array.isArray(expected_outputs) ||
             expected_outputs.length !== stdin.length
         ) {
-            return res.status(400).json({
-                error: "Invalid or Missing test cases"
-            });
+            return sendError(res, 400, "Invalid or Missing test cases");
         }
 
         // Prepare test cases for Judge0 batch submission
@@ -92,20 +97,11 @@ export const executeCode = async (req, res) => {
                 //stdout hamme detailedResults me se sirf stdout nikal ke stringify karke store karna hoga
                 stdout:JSON.stringify(detailedResults.map(r => r.stdout)),
                 //stderr bhi same tarah se stringify karke store karna hoga
-                stderr:detailedResults.some((r)=>r.stderr)
-                ? JSON.stringify(detailedResults.map(r => r.stderr))
-                : null,
-                compileOutput:detailedResults.some((r)=> r.compile_output)
-                ? JSON.stringify(detailedResults.map((r)=>r.compile_output))
-                : null,
+                stderr: serializeField(detailedResults, "stderr"),
+                compileOutput: serializeField(detailedResults, "compile_output"),
 
                 status: allPassed ? "Accepted" : "Wrong Answer",
-                //..some() jo hai The Array.prototype.some() method in JavaScript checks if at 
-                // least one element in an array passes a test condition provided by a callback function. It returns a boolean (true or false) and stops iterating as soon as it
-                // finds a matching element (short-circuiting). 
-                time: detailedResults.some((r)=> r.time)
-                ? JSON.stringify(detailedResults.map((r)=> r.time))
-                : null, 
+                time: serializeField(detailedResults, "time"),
               
             }
         });
@@ -167,9 +163,6 @@ export const executeCode = async (req, res) => {
 
     } catch (error) {
         console.error("ERROR executing code:", error);
-        res.status(500).json({ 
-            error: "Failed to execute code", 
-            details: error.message 
-        });
+        sendError(res, 500, "Failed to execute code", error.message);
     }
 };

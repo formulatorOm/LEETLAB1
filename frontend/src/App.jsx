@@ -5,7 +5,8 @@ import HomePage from "./page/HomePage";
 import loginPage from "./page/loginPage";
 import signUppage from "./page/signUppage";
 import { useAuthStore } from "./store/useAuthStore";
-import { Layout, Loader } from "lucide-react";
+import { Layout } from "lucide-react";
+import PageLoader from "./components/PageLoader";
 const App = () =>{
   const {authUser,checkAuth,isCheckingAuth} = useAuthStore();
  
@@ -14,11 +15,7 @@ useEffect(() =>{
 
 },[checkAuth])
 if(isCheckingAuth && !authUser){
-  return(
-    <div className="flex items-center justify-center h-screen">
-      <Loader className="size-10 animate-spin"/>
-    </div>
-  )
+  return <PageLoader/>
 }
   return (
     <div className="flex flex-col items-center justify-start">

@@ -1,3 +1,6 @@
+import { db } from "../libs/db.js";
+import { sendFailure, sendSuccess } from "../libs/api-response.js";
+
 export const getAllSubmissions = async (req, res) => {
     //
     try {
@@ -8,16 +11,9 @@ export const getAllSubmissions = async (req, res) => {
 
             }
         })
-        res.status(200).json({
-            success: true,
-            message: "Submissions fetched successfully",
-            data: submission
-        })
+        sendSuccess(res, 200, "Submissions fetched successfully", { data: submission })
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        })
+        sendFailure(res, 500, error.message)
     }
 }
 export const getSubmissionsForProblem = async (req, res) => {
@@ -30,16 +26,9 @@ export const getSubmissionsForProblem = async (req, res) => {
                 problemId: problemId
             }
         })
-        res.status(200).json({
-            success: true,
-            message: "Submissions fetched successfully",
-            data: submissions
-        })
+        sendSuccess(res, 200, "Submissions fetched successfully", { data: submissions })
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        })
+        sendFailure(res, 500, error.message)
     }
 }
 export const getAllTheSubmissionsForProblem = async (req, res) => {
@@ -50,15 +39,8 @@ export const getAllTheSubmissionsForProblem = async (req, res) => {
                 problemId: problemId
             }
         })
-        res.status(200).json({
-            success: true,
-            message: "Submissions fetched successfully",
-            count: submission
-        })
+        sendSuccess(res, 200, "Submissions fetched successfully", { count: submission })
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        })
+        sendFailure(res, 500, error.message)
     }
 }
