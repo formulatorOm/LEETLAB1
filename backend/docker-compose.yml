@@ -7,9 +7,9 @@ services:
     environment:
       POSTGRES_DB: leetlab
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: judge0
       POSTGRES_USER: judge0
-      POSTGRES_PASSWORD: judge0
+      POSTGRES_PASSWORD: ${JUDGE0_POSTGRES_PASSWORD:?set JUDGE0_POSTGRES_PASSWORD in .env}
     volumes:
       - judge0_db_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -35,17 +35,18 @@ services:
     image: judge0/judge0:1.13.1
     container_name: leetlab-judge0-server
     ports:
-      - "2358:2358"
+      - "127.0.0.1:2358:2358"
     environment:
       - POSTGRES_HOST=judge0-db
       - POSTGRES_PORT=5432
       - POSTGRES_USER=judge0
-      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_PASSWORD=${JUDGE0_POSTGRES_PASSWORD:?set JUDGE0_POSTGRES_PASSWORD in .env}
       - POSTGRES_DB=judge0
       - REDIS_HOST=judge0-redis
       - REDIS_PORT=6379
       - ENABLE_RATE_LIMIT=false
       - JUDGE0_MAX_CONCURRENT_RUNS=10
+      - AUTHN_TOKEN=${JUDGE0_AUTHN_TOKEN:-}
     privileged: true
     security_opt:
       - seccomp:unconfined
@@ -64,12 +65,13 @@ services:
       - POSTGRES_HOST=judge0-db
       - POSTGRES_PORT=5432
       - POSTGRES_USER=judge0
-      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_PASSWORD=${JUDGE0_POSTGRES_PASSWORD:?set JUDGE0_POSTGRES_PASSWORD in .env}
       - POSTGRES_DB=judge0
       - REDIS_HOST=judge0-redis
       - REDIS_PORT=6379
       - ENABLE_RATE_LIMIT=false
       - JUDGE0_MAX_CONCURRENT_RUNS=10
+      - AUTHN_TOKEN=${JUDGE0_AUTHN_TOKEN:-}
     privileged: true
     security_opt:
       - seccomp:unconfined

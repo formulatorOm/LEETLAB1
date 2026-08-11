@@ -1,5 +1,15 @@
 node_modules
+
 # Keep environment variables out of version control
 .env
+.env.*
+!.env.example
 
 /src/generated/prisma
+
+# Local artifacts that may contain session cookies / secrets
+cookie.txt
+cookies.txt
+*.cookies
+
+.DS_Store

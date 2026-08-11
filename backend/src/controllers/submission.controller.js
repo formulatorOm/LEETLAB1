@@ -1,9 +1,11 @@
+import { db } from "../libs/db.js";
+
 export const getAllSubmissions = async (req, res) => {
     //
     try {
         const userId = req.user.id;
         const submission = await db.submission.findMany({
-            wher:{
+            where:{
                 userId: userId,
 
             }
@@ -14,16 +16,17 @@ export const getAllSubmissions = async (req, res) => {
             data: submission
         })
     } catch (error) {
+        console.error("ERROR fetching submissions:", error);
         res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to fetch submissions"
         })
     }
 }
 export const getSubmissionsForProblem = async (req, res) => {
     try {
-        const userId = req.use.id;
-        const problemId = req.params.problem.id;
+        const userId = req.user.id;
+        const problemId = req.params.problemId;
         const submissions = await db.submission.findMany({
             where:{
                 userId: userId,
@@ -36,9 +39,10 @@ export const getSubmissionsForProblem = async (req, res) => {
             data: submissions
         })
     } catch (error) {
+        console.error("ERROR fetching submissions for problem:", error);
         res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to fetch submissions"
         })
     }
 }
@@ -56,9 +60,10 @@ export const getAllTheSubmissionsForProblem = async (req, res) => {
             count: submission
         })
     } catch (error) {
+        console.error("ERROR counting submissions:", error);
         res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to count submissions"
         })
     }
 }

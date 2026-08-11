@@ -14,6 +14,9 @@ export const getjudge0LanguageId = (language) => {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const judge0Headers = () =>
+  process.env.JUDGE0_AUTHN_TOKEN ? { "X-Auth-Token": process.env.JUDGE0_AUTHN_TOKEN } : {};
+
 
 export const pollbatchResults = async (tokens) => {
   try {
@@ -21,6 +24,7 @@ export const pollbatchResults = async (tokens) => {
       const { data } = await axios.get(
         `${process.env.JUDGE_API_URL}/submissions/batch`,
         {
+          headers: judge0Headers(),
           params: {
             // token array → comma separated string
             tokens: tokens.join(","),
@@ -56,7 +60,8 @@ export const submitBatch = async (submissions) => {
       `${process.env.JUDGE_API_URL}/submissions/batch?base64_encoded=false`,
       {
         submissions, // Judge0 returns tokens
-      }
+      },
+      { headers: judge0Headers() }
     );
     console.log("Judge0 submitBatch response:", data);
     return data; // contains tokens

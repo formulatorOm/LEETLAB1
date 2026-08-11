@@ -2,9 +2,40 @@ import bcrypt from "bcryptjs"
 import { db } from "../libs/db.js";
 import { UserRole } from "@prisma/client";
 import jwt from "jsonwebtoken";
+import { isProduction } from "../libs/env.js";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 72;
+
+const cookieOptions = {
+    httpOnly:true,
+    sameSite:"strict",
+    secure: isProduction()
+};
 
 export const register = async(req,res)=>{
 const {email,password, name} = req.body;
+if(typeof email !== "string" || typeof password !== "string" || typeof name !== "string"){
+    return res.status(400).json({
+        error:"Email, password and name are required strings"
+    })
+}
+if(!EMAIL_PATTERN.test(email)){
+    return res.status(400).json({
+        error:"Invalid email address"
+    })
+}
+if(password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH){
+    return res.status(400).json({
+        error:`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`
+    })
+}
+if(name.trim().length === 0 || name.length > 100){
+    return res.status(400).json({
+        error:"Name must be between 1 and 100 characters"
+    })
+}
 try {
     const existingUser = await db.user.findUnique({
         where:{
@@ -34,12 +65,8 @@ try {
 
 
     res.cookie("jwt", token,{
-        httpOnly:true,
-        sameSite:"strict",
-        secure:process.env.NODE_ENV !== "development", 
+        ...cookieOptions,
         maxAge : 1000*60*60*24*7 // 7 days 
-
-
     })
     res.status(201).json({
         success:true,
@@ -88,7 +115,7 @@ export const login = async(req,res)=>{
         //...agar user db mei nahhi mila toh ..
         if(!user){
             return res.status(401).json({
-                error:"User not found "
+                error:"Invalid credentials"
             })
         }
         
@@ -106,17 +133,11 @@ export const login = async(req,res)=>{
         //if password not match
         if(!isMatch){
             return res.status(401).json({
-                error:"Invalid crendentials"
+                error:"Invalid credentials"
             })
         }
         //jwt token..assign karayenge .. jo token postman mei milega 
        //...jwt token setup ..kar rahe hai
-        if(!process.env.JWT_SECRET){
-            console.error("JWT_SECRET is not defined in environment variables");
-            return res.status(500).json({
-                error:"Server configuration error"
-            })
-        }
         const token = jwt.sign({
             id:user.id
         },
@@ -125,15 +146,11 @@ export const login = async(req,res)=>{
 
     })
     res.cookie("jwt", token,{
-        httpOnly:true,
-        sameSite:"strict",
-        secure:process.env.NODE_ENV !== "development",
+        ...cookieOptions,
         maxAge:1000*60*60*24*7 //7 days
-
     })
     res.status(200).json({
         success:true,
-        token,
         message:"User Logged in Successfully",
         user:{
             id:user.id,
@@ -148,8 +165,7 @@ export const login = async(req,res)=>{
     } catch (error) {
         console.error("error login in  user ", error);
         res.status(500).json({
-            error:"Error logging in user",
-            details: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error:"Error logging in user"
         })
 
     }
@@ -157,12 +173,7 @@ export const login = async(req,res)=>{
 }
 export const logout = async(req,res)=>{
     try {
-        res.clearCookie("jwt", {
-            httpOnly:true,
-            sameSite:"strict",
-            secure:process.env.NODE_ENV !== "development",
-
-        })
+        res.clearCookie("jwt", cookieOptions)
         res.status(204).json({
             success:true,
             message:"User logged out successfully"

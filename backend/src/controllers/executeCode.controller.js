@@ -1,22 +1,55 @@
 import { pollbatchResults, submitBatch, getLanguageName } from "../libs/judge0.lib.js";
 import { db } from "../libs/db.js";
 
+const SUPPORTED_LANGUAGE_IDS = [62, 63, 71, 74];
+const MAX_TEST_CASES = 50;
+const MAX_SOURCE_CODE_LENGTH = 100_000;
+const MAX_STDIN_LENGTH = 10_000;
+
 export const executeCode = async (req, res) => {
     try {
         const { sourceCode, language_id, stdin, expected_outputs, problemId } = req.body;
         const userId = req.user.id;
 
+        if (typeof sourceCode !== "string" || sourceCode.length === 0 || sourceCode.length > MAX_SOURCE_CODE_LENGTH) {
+            return res.status(400).json({
+                error: "Invalid source code"
+            });
+        }
+
+        if (!SUPPORTED_LANGUAGE_IDS.includes(language_id)) {
+            return res.status(400).json({
+                error: "Unsupported language"
+            });
+        }
+
+        if (typeof problemId !== "string" || problemId.length === 0) {
+            return res.status(400).json({
+                error: "Invalid problem id"
+            });
+        }
+
         // Validate the test cases - proper array format
         if (!Array.isArray(stdin) || 
             stdin.length === 0 ||
+            stdin.length > MAX_TEST_CASES ||
             //..standard input should be an array of strings
             //expected outputs should be an array of strings
             //and this should be match...
             !Array.isArray(expected_outputs) ||
-            expected_outputs.length !== stdin.length
+            expected_outputs.length !== stdin.length ||
+            !stdin.every((input) => typeof input === "string" && input.length <= MAX_STDIN_LENGTH) ||
+            !expected_outputs.every((output) => typeof output === "string" && output.length <= MAX_STDIN_LENGTH)
         ) {
             return res.status(400).json({
                 error: "Invalid or Missing test cases"
+            });
+        }
+
+        const problem = await db.problem.findUnique({ where: { id: problemId }, select: { id: true } });
+        if (!problem) {
+            return res.status(404).json({
+                error: "Problem not found"
             });
         }
 
@@ -168,8 +201,7 @@ export const executeCode = async (req, res) => {
     } catch (error) {
         console.error("ERROR executing code:", error);
         res.status(500).json({ 
-            error: "Failed to execute code", 
-            details: error.message 
+            error: "Failed to execute code"
         });
     }
 };

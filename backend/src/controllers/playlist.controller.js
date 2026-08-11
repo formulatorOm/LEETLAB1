@@ -1,9 +1,29 @@
 import { db } from "../libs/db.js";
 
+const MAX_PROBLEM_IDS = 200;
+
+const isIdList = (value) =>
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_PROBLEM_IDS &&
+    value.every((id) => typeof id === "string" && id.length > 0);
+
 export const createPlaylist = async(req,res)=>{
     try {
         const {name, description} = req.body;
         const userId = req.user.id;
+        if(typeof name !== "string" || name.trim().length === 0 || name.length > 100){
+            return res.status(400).json({
+                success: false,
+                message: "Name must be between 1 and 100 characters"
+            });
+        }
+        if(description !== undefined && typeof description !== "string"){
+            return res.status(400).json({
+                success: false,
+                message: "Description must be a string"
+            });
+        }
         const playlist = await db.playlist.create({
             data:{
                 name,
@@ -17,10 +37,10 @@ export const createPlaylist = async(req,res)=>{
             playlist
         });
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         });
     }
 }
@@ -45,10 +65,10 @@ export const getAllListDetails = async(req,res)=>{
             playlists
         })
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         })
     }
 }
@@ -82,10 +102,10 @@ export const getPlayListDetails = async(req,res)=>{
             playlist
         })
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         })
     }
 }
@@ -93,7 +113,7 @@ export const addProblemToPlaylist = async(req,res)=>{
     const {playlistId} = req.params;
     const {problemIds} = req.body;
     try {
-        if(!Array.isArray(problemIds) || problemIds.length === 0){
+        if(!isIdList(problemIds)){
             return res.status(400).json({
                 success: false,
                 message: "Invalid problem IDs"
@@ -126,10 +146,10 @@ export const addProblemToPlaylist = async(req,res)=>{
             problemsInPlaylist
         })
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         });
     }
 }
@@ -159,10 +179,10 @@ export const deletePlaylist = async(req,res)=>{
             playlist: deletedPlaylist
         })
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         })
     }
 }
@@ -171,7 +191,7 @@ export const removeProblemFromPlaylist = async(req,res)=>{
     const {problemIds}= req.body;
     try {
         //if problemIds is not an array or empty array
-        if(!Array.isArray(problemIds) || problemIds.length === 0){
+        if(!isIdList(problemIds)){
             return res.status(400).json({
                 success: false,
                 message: "Invalid problem IDs"
@@ -206,10 +226,10 @@ export const removeProblemFromPlaylist = async(req,res)=>{
             deletedCount: deletedProblems.count
         })
     } catch (error) {
+        console.error("ERROR in playlist controller:", error);
         res.status(500).json({
             success: false,
-            message: "Internal server error",
-            error: error.message
+            message: "Internal server error"
         })
     }
 }
