@@ -4,6 +4,28 @@ import {
   submitBatch,
   pollbatchResults  
 } from "../libs/judge0.lib.js";
+import { validateProblem } from "../libs/simple-validator.lib.js";
+
+// Fields a client is allowed to write. Anything else (userId, id, timestamps, relations)
+// is ignored so a request body cannot reassign ownership of a problem.
+const EDITABLE_PROBLEM_FIELDS = [
+  "title",
+  "description",
+  "difficulty",
+  "tags",
+  "examples",
+  "constraints",
+  "hints",
+  "editorial",
+  "testcases",
+  "codeSnippets",
+  "referenceSolutions"
+];
+
+const pickEditableFields = (body) =>
+  Object.fromEntries(
+    Object.entries(body ?? {}).filter(([key]) => EDITABLE_PROBLEM_FIELDS.includes(key))
+  );
 
 // CREATE PROBLEM 
 export const createProblem = async (req, res) => {
@@ -11,6 +33,11 @@ export const createProblem = async (req, res) => {
 
   if (req.user.role !== "ADMIN") {
     return res.status(403).json({ error: "You are not allowed to create a problem" });
+  }
+
+  const { isValid, errors } = await validateProblem(req.body);
+  if (!isValid) {
+    return res.status(400).json({ error: "Invalid problem payload", errors });
   }
 
   try {
@@ -66,7 +93,7 @@ export const createProblem = async (req, res) => {
     return res.status(201).json({ message: "Problem created successfully", problem: newProblem });
   } catch (error) {
     console.error("ERROR creating problem:", error);
-    return res.status(500).json({ error: "Failed to create problem", details: error.message });
+    return res.status(500).json({ error: "Failed to create problem" });
   }
 };
 
@@ -94,7 +121,7 @@ export const getAllProblems = async (req, res) => {
     });
   } catch (error) {
     console.error("ERROR getting problems:", error);
-    res.status(500).json({ error: "Failed to fetch problems", details: error.message });
+    res.status(500).json({ error: "Failed to fetch problems" });
   }
 };
 
@@ -112,7 +139,7 @@ export const getProblemsById = async (req, res) => {
     });
   } catch (error) {
     console.error("ERROR getting problem by ID:", error);
-    res.status(500).json({ error: "Failed to fetch problem", details: error.message });
+    res.status(500).json({ error: "Failed to fetch problem" });
   }
 };
 
@@ -128,14 +155,19 @@ export const updateProblem = async (req, res) => {
       return res.status(404).json({ error: "Problem not found" });
     }
 
+    const data = pickEditableFields(req.body);
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: "No updatable fields provided" });
+    }
+
     const updatedProblem = await db.problem.update({
       where: { id: String(id) },
-      data: req.body
+      data
     });
     res.status(200).json({ message: "Problem updated", problem: updatedProblem });
   } catch (error) {
     console.error("ERROR updating problem:", error);
-    res.status(500).json({ error: "Failed to update problem", details: error.message });
+    res.status(500).json({ error: "Failed to update problem" });
   }
 };
 
@@ -155,7 +187,7 @@ export const deleteProblem = async (req, res) => {
     res.status(200).json({ message: "Problem deleted successfully" });
   } catch (error) {
     console.error("ERROR deleting problem:", error);
-    res.status(500).json({ error: "Failed to delete problem", details: error.message });
+    res.status(500).json({ error: "Failed to delete problem" });
   }
 };
 
@@ -186,6 +218,6 @@ export const getAllProblemsSolvedByUser = async (req, res) => {
      });
   } catch (error) {
     console.error("ERROR fetching solved problems:", error);
-    res.status(500).json({ error: "Failed to fetch solved problems", details: error.message });
+    res.status(500).json({ error: "Failed to fetch solved problems" });
   }
 };
