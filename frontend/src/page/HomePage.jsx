@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 
 import { useProblemStore } from "../store/useProblemStore";
-import { Loader } from "lucide-react";
+import PageLoader from "../components/PageLoader";
 import ProblemTable from "../components/ProblemTable";
 
 const HomePage = () => {
@@ -12,11 +12,7 @@ const HomePage = () => {
   }, [getAllProblems]);
 
   if(isProblemsLoading){
-    return (
-      <div className="flex items-center justify-center h-screen">
-          <Loader className="size-10 animate-spin"/>
-      </div>
-    )
+    return <PageLoader />
   }
 
   return (

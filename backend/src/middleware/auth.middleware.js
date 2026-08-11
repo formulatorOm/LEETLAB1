@@ -1,8 +1,9 @@
 import jwt from "jsonwebtoken"
 import { db } from "../libs/db.js";
+import { PUBLIC_USER_SELECT, readAuthToken } from "../libs/auth.lib.js";
 export const authmiddleware = async(req,res,next)=>{
     try {
-        const token = req.cookies?.jwt;
+        const token = readAuthToken(req);
         
         //..agar token nahi mila toh 
         if(!token){
@@ -30,14 +31,7 @@ export const authmiddleware = async(req,res,next)=>{
                 id:decoded.id
 
             },
-            select :{
-                id :true,
-                image:true,
-                name:true,
-                email:true,
-                role:true,
-
-            }
+            select: PUBLIC_USER_SELECT
         });
         if(!user){
             return res.status(404).json({

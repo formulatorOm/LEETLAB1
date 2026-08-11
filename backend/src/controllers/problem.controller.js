@@ -4,13 +4,26 @@ import {
   submitBatch,
   pollbatchResults  
 } from "../libs/judge0.lib.js";
+import { sendError, sendSuccess } from "../libs/api-response.js";
+
+const isAdmin = (req) => req.user.role === "ADMIN";
+
+const findProblemById = (id) =>
+  db.problem.findUnique({ where: { id: String(id) } });
+
+// Only include the solvedBy rows of the requesting user.
+const solvedByUser = (userId) => ({
+  solvedBy: {
+    where: { userId }
+  }
+});
 
 // CREATE PROBLEM 
 export const createProblem = async (req, res) => {
   const { title, description, difficulty, tags, examples, constraints, testcases, codeSnippets, referenceSolutions } = req.body;
 
-  if (req.user.role !== "ADMIN") {
-    return res.status(403).json({ error: "You are not allowed to create a problem" });
+  if (!isAdmin(req)) {
+    return sendError(res, 403, "You are not allowed to create a problem");
   }
 
   try {
@@ -18,7 +31,7 @@ export const createProblem = async (req, res) => {
     for (const [language, solutionCode] of Object.entries(referenceSolutions)) {
       const languageId = getjudge0LanguageId(language);
       if (!languageId) {
-        return res.status(400).json({ error: `Language ${language} is not supported` });
+        return sendError(res, 400, `Language ${language} is not supported`);
       }
 
       try {
@@ -66,7 +79,7 @@ export const createProblem = async (req, res) => {
     return res.status(201).json({ message: "Problem created successfully", problem: newProblem });
   } catch (error) {
     console.error("ERROR creating problem:", error);
-    return res.status(500).json({ error: "Failed to create problem", details: error.message });
+    return sendError(res, 500, "Failed to create problem", error.message);
   }
 };
 
@@ -75,26 +88,14 @@ export const createProblem = async (req, res) => {
 export const getAllProblems = async (req, res) => {
   try {
     //...find Many() isliye kyuki hame multiple problems chahiye to show kare 
-    const problems = await db.problem.findMany(
-      {
-        include:{
-          solvedBy:{
-            where:{
-              userId:req.user.id
-            }
-          }
-        }
-      }
-    );
-
-    res.status(200).json({
-      success:true,
-      message:"Problems fetched successfully",
-      problems
+    const problems = await db.problem.findMany({
+      include: solvedByUser(req.user.id)
     });
+
+    sendSuccess(res, 200, "Problems fetched successfully", { problems });
   } catch (error) {
     console.error("ERROR getting problems:", error);
-    res.status(500).json({ error: "Failed to fetch problems", details: error.message });
+    sendError(res, 500, "Failed to fetch problems", error.message);
   }
 };
 
@@ -103,29 +104,25 @@ export const getProblemsById = async (req, res) => {
   const { id } = req.params;
   try {
     //....findUniqye() isliye kyuki hame ek hi problem chahiye to show kare 
-    const problem = await db.problem.findUnique({ where: { id: String(id) } });
-    if (!problem) return res.status(404).json({ error: "Problem not found" });
-    res.status(200).json({
-      success:true,
-      message:"Problem fetched successfully",
-      problem
-    });
+    const problem = await findProblemById(id);
+    if (!problem) return sendError(res, 404, "Problem not found");
+    sendSuccess(res, 200, "Problem fetched successfully", { problem });
   } catch (error) {
     console.error("ERROR getting problem by ID:", error);
-    res.status(500).json({ error: "Failed to fetch problem", details: error.message });
+    sendError(res, 500, "Failed to fetch problem", error.message);
   }
 };
 
 // UPDATE PROBLEM ....
 export const updateProblem = async (req, res) => {
   const { id } = req.params;
-  if (req.user.role !== "ADMIN") return res.status(403).json({ error: "Forbidden" });
+  if (!isAdmin(req)) return sendError(res, 403, "Forbidden");
 
   try {
     // Check if problem exists first
-    const existingProblem = await db.problem.findUnique({ where: { id: String(id) } });
+    const existingProblem = await findProblemById(id);
     if (!existingProblem) {
-      return res.status(404).json({ error: "Problem not found" });
+      return sendError(res, 404, "Problem not found");
     }
 
     const updatedProblem = await db.problem.update({
@@ -135,27 +132,25 @@ export const updateProblem = async (req, res) => {
     res.status(200).json({ message: "Problem updated", problem: updatedProblem });
   } catch (error) {
     console.error("ERROR updating problem:", error);
-    res.status(500).json({ error: "Failed to update problem", details: error.message });
+    sendError(res, 500, "Failed to update problem", error.message);
   }
 };
 
 //  DELETE PROBLEM ...
 export const deleteProblem = async (req, res) => {
   const { id } = req.params;
-  if (req.user.role !== "ADMIN") return res.status(403).json({ error: "Forbidden" });
+  if (!isAdmin(req)) return sendError(res, 403, "Forbidden");
 
   try {
-    const problem = await db.problem.findUnique({where:{id: String(id)}})
+    const problem = await findProblemById(id);
     if(!problem){
-      return res.status(404).json({
-        error:"Problem not found"
-      })
+      return sendError(res, 404, "Problem not found");
     }
     await db.problem.delete({ where: { id: String(id) } });
     res.status(200).json({ message: "Problem deleted successfully" });
   } catch (error) {
     console.error("ERROR deleting problem:", error);
-    res.status(500).json({ error: "Failed to delete problem", details: error.message });
+    sendError(res, 500, "Failed to delete problem", error.message);
   }
 };
 
@@ -171,21 +166,11 @@ export const getAllProblemsSolvedByUser = async (req, res) => {
           }
         }
       },
-      include:{
-        solvedBy:{
-          where:{
-            userId: req.user.id
-          }
-        }
-      }
+      include: solvedByUser(req.user.id)
     })
-    res.status(200).json({ 
-      success:true,
-      message:"Problems fetched successfully",
-      problems
-     });
+    sendSuccess(res, 200, "Problems fetched successfully", { problems });
   } catch (error) {
     console.error("ERROR fetching solved problems:", error);
-    res.status(500).json({ error: "Failed to fetch solved problems", details: error.message });
+    sendError(res, 500, "Failed to fetch solved problems", error.message);
   }
 };
