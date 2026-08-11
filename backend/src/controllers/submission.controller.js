@@ -1,9 +1,11 @@
+import { db } from "../libs/db.js";
+
 export const getAllSubmissions = async (req, res) => {
     //
     try {
         const userId = req.user.id;
         const submission = await db.submission.findMany({
-            wher:{
+            where:{
                 userId: userId,
 
             }
@@ -22,8 +24,8 @@ export const getAllSubmissions = async (req, res) => {
 }
 export const getSubmissionsForProblem = async (req, res) => {
     try {
-        const userId = req.use.id;
-        const problemId = req.params.problem.id;
+        const userId = req.user.id;
+        const problemId = req.params.problemId;
         const submissions = await db.submission.findMany({
             where:{
                 userId: userId,
