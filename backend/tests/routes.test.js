@@ -58,40 +58,23 @@ describe("playlist routes", () => {
 
     expect(routesOf(playlistRoutes)).toEqual([
       { path: "/", methods: ["get"], handlers: 2 },
-      { path: "/:playlistid", methods: ["get"], handlers: 2 },
+      { path: "/:playlistId", methods: ["get"], handlers: 2 },
       { path: "/create-playlist", methods: ["post"], handlers: 2 },
       { path: "/:playlistId/add-problem", methods: ["post"], handlers: 2 },
       { path: "/:playlistId", methods: ["delete"], handlers: 2 },
       { path: "/:playlistId/remove-problem", methods: ["delete"], handlers: 2 },
     ]);
   });
-
-  // Known bug: the GET detail route uses the param name `playlistid`, while
-  // getPlayListDetails reads `req.params.playlistId`.
-  it.fails("names the detail route param consistently with the controller", async () => {
-    const { default: playlistRoutes } = await import("../src/routes/playlist.routes.js");
-
-    expect(routesOf(playlistRoutes)[1].path).toBe("/:playlistId");
-  });
 });
 
 describe("submission routes", () => {
-  // Known bug: the module imports `authMiddleware`, but the middleware module
-  // exports `authmiddleware`, so the handler is undefined and mounting the
-  // routes throws (under Node's ESM resolver the import itself throws).
-  it("cannot be imported because of a misspelled middleware import", async () => {
-    await expect(import("../src/routes/submission.Route.js")).rejects.toThrow(
-      /handler must be a function|does not provide an export named 'authMiddleware'/
-    );
-  });
-
-  it.fails("registers the submission endpoints with leading slashes", async () => {
+  it("registers the submission endpoints behind the auth middleware", async () => {
     const { default: submissionRoutes } = await import("../src/routes/submission.Route.js");
 
-    expect(routesOf(submissionRoutes).map((r) => r.path)).toEqual([
-      "/get-all-submissions",
-      "/get-submission/:problemId",
-      "/get-submission-count/:problemId",
+    expect(routesOf(submissionRoutes)).toEqual([
+      { path: "/get-all-submissions", methods: ["get"], handlers: 2 },
+      { path: "/get-submission/:problemId", methods: ["get"], handlers: 2 },
+      { path: "/get-submission-count/:problemId", methods: ["get"], handlers: 2 },
     ]);
   });
 });
